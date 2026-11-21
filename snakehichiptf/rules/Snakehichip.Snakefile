@@ -370,6 +370,8 @@ rule fithichip_initial_interactions:
     params:
         outdir="fithichip/{sample}/Matrix_BinSize"+str(bin_size)+"",
         bin_interval="hicpro/{sample}/hic_results/matrix/{sample}/raw/"+str(bin_size)+"/{sample}_"+str(bin_size)+"_abs.bed",
+    benchmark:
+        "benchmarks/fithichip_initial_interactions.{sample}.txt"
     log:
         "logs/fithichip_initial_interactions.{sample}.log",
     conda:
@@ -390,6 +392,8 @@ rule fithichip_filter_interactions:
         low_dist=5000,
         upp_dist=binning_range,
         circular=0,
+    benchmark:
+        "benchmarks/fithichip_filter_interactions.{sample}.txt"
     log:
         "logs/fithichip_filter_interactions.{sample}.log",
     conda:
@@ -411,6 +415,8 @@ rule fithichip_coverage:
         interactions="fithichip/{sample}/Matrix_BinSize"+str(bin_size)+"/FitHiChIP.{sample}.interactions.initial.bed",
         peaks="peaks/{sample}_peaks.narrowPeak" if macs2_peaks == "NA" else macs2_peaks,
         outdir="fithichip/{sample}/NormFeatures_BinSize"+str(bin_size)+"",
+    benchmark:
+        "benchmarks/fithichip_coverage.{sample}.txt"
     log:
         "logs/fithichip_coverage.{sample}.log",
     conda:
@@ -430,6 +436,8 @@ rule fithichip_bias_coverage:
     params:
         features=expand(genome_dir + "/organisms/{organism}/{restriction_enzyme}/{bin_size}/restriction_enzyme.fithichip.bed", organism=organism, restriction_enzyme=restriction_enzyme, bin_size=bin_size),
         features_sorted="fithichip/{sample}/NormFeatures_BinSize"+str(bin_size)+"/restriction_enzyme.fithichip.bed.sorted",
+    benchmark:
+        "benchmarks/fithichip_bias_coverage.{sample}.txt"
     log:
         "logs/fithichip_bias_coverage.{sample}.log",
     conda:
@@ -457,6 +465,8 @@ rule fithichip_bias_ice:
         original="fithichip/{sample}/NormFeatures_BinSize"+str(bin_size)+"/iced.matrix.biases.original",
         bias_vec="fithichip/{sample}/NormFeatures_BinSize"+str(bin_size)+"/iced.matrix.biases",
         features_sorted="fithichip/{sample}/NormFeatures_BinSize"+str(bin_size)+"/restriction_enzyme.fithichip.bed.sorted",
+    benchmark:
+        "benchmarks/fithichip_bias_ice.{sample}.txt"
     log:
         "logs/fithichip_bias_ice.{sample}.log",
     conda:
@@ -483,6 +493,8 @@ rule fithichip_generate_features:
         )
     output:
         features="fithichip/{sample}/NormFeatures_BinSize"+str(bin_size)+"/FitHiChIP.{sample}.allbins.genomefeature.bed",
+    benchmark:
+        "benchmarks/fithichip_generate_features.{sample}.txt"
     shell:
         """
         awk 'NR>1 {{print $0"\\t0\\t0\\t0"}}' {input.coverage_bias} | sort -k1,1 -k2,2n > {output.features}
@@ -496,6 +508,8 @@ rule fithichip_interactions_with_features:
         interactions_features="fithichip/{sample}/Interactions_BinSize"+str(bin_size)+"/Interactions.{sample}.bed",
     params:
         chromosome_sizes=expand(genome_dir+"/organisms/{organism}/{organism}.chrom.sizes", organism=organism),
+    benchmark:
+        "benchmarks/fithichip_interactions_with_features.{sample}.txt"
     log:
         "logs/fithichip_interactions_with_features.{sample}.log",
     conda:
@@ -513,6 +527,8 @@ rule fithichip_sort_interactions:
         peak_interactions="fithichip/{sample}/Interactions_BinSize"+str(bin_size)+"/Interactions.{sample}.sortedGenDist.peak.bed",
     params:
         chromosome_sizes=expand(genome_dir+"/organisms/{organism}/{organism}.chrom.sizes", organism=organism),
+    benchmark:
+        "benchmarks/fithichip_sort_interactions.{sample}.txt"
     log:
         "logs/fithichip_sort_interactions.{sample}.log",
     conda:"envs/fithichip.yaml"
@@ -542,6 +558,8 @@ rule fithichip_significance_peak:
         bias_corr=1,
         bias_type=fithichip_BiasType,
         bin_size=bin_size,
+    benchmark:
+        "benchmarks/fithichip_significance_peak.{sample}.txt"
     log:
         "logs/fithichip_significance_peak.{sample}.log",
     conda:
@@ -576,6 +594,8 @@ rule fithichip_significance_all:
         bias_corr=1,
         bias_type=fithichip_BiasType,
         bin_size=bin_size,
+    benchmark:
+        "benchmarks/fithichip_significance_all.{sample}.txt"
     log:
         "logs/fithichip_significance_all.{sample}.log",
     conda:
@@ -599,6 +619,8 @@ rule fithichip_merge_interactions:
         merged_peak="fithichip/{sample}/FitHiChIP_peaktoall_BinSize"+str(bin_size)+"/FitHiChIP.{sample}.interactions.peaktoall.significant.merged.bedpe",    
     params:
         bin_size=bin_size,
+    benchmark:
+        "benchmarks/fithichip_merge_interactions.{sample}.txt"
     log:
         "logs/fithichip_merge_interactions.{sample}.log",
     conda:
@@ -618,6 +640,8 @@ rule fithichip_summary_peak:
     output:
         distance_plot_all="fithichip/{sample}/FitHiChIP_alltoall_BinSize"+str(bin_size)+"/Plots/FitHiChIP.{sample}.interactions.alltoall.significant.Dist_CC.png",
         distance_plot_peak="fithichip/{sample}/FitHiChIP_peaktoall_BinSize"+str(bin_size)+"/Plots/FitHiChIP.{sample}.interactions.peaktoall.significant.Dist_CC.png",
+    benchmark:
+        "benchmarks/fithichip_summary_peak.{sample}.txt"
     log:
         "logs/fithichip_summary_peak.{sample}.log",
     conda:
@@ -635,6 +659,8 @@ rule fithichip_summary_all:
     output:
         merge_plot_all="fithichip/{sample}/FitHiChIP_alltoall_BinSize"+str(bin_size)+"/Plots/FitHiChIP.{sample}.interactions.alltoall.significant.merged.Dist_CC.png",
         merge_plot_peak="fithichip/{sample}/FitHiChIP_peaktoall_BinSize"+str(bin_size)+"/Plots/FitHiChIP.{sample}.interactions.peaktoall.significant.merged.Dist_CC.png",
+    benchmark:
+        "benchmarks/fithichip_summary_all.{sample}.txt"
     log:
         "logs/fithichip_summary_all.{sample}.log",
     conda:
@@ -845,6 +871,8 @@ rule sort_index_bam:
     output:
         sorted_bam=temp("hicpro/{sample}/bowtie_results/bwt2/{sample}/{sample}_"+organism+".bwt2pairs.sorted.bam"),
         index=temp("hicpro/{sample}/bowtie_results/bwt2/{sample}/{sample}_"+organism+".bwt2pairs.sorted.bam.bai")
+    benchmark:
+        "benchmarks/sort_index_bam.{sample}.txt"
     conda:
         "envs/hicpro.yaml"
     threads: threads
@@ -868,6 +896,8 @@ rule generate_bigwig:
             for line in open(f"{genome_dir}/organisms/{organism}/{organism}.chrom.sizes")
             if line.strip()
         ),
+    benchmark:
+        "benchmarks/generate_bigwig.{sample}.txt"
     conda:
         "envs/deeptools.yaml"
     threads: threads
@@ -886,6 +916,8 @@ rule convert_to_cool:
         bed = "hicpro/{sample}/hic_results/matrix/{sample}/raw/"+str(bin_size)+"/{sample}_"+str(bin_size)+"_abs.bed",
     output:
         cool="matrices/{sample}_"+str(bin_size)+".cool"
+    benchmark:
+        "benchmarks/convert_to_cool.{sample}.txt"
     conda:
         "envs/hicexplorer.yaml"
     threads: threads
@@ -905,6 +937,8 @@ rule convert_to_h5:
         bed="hicpro/{sample}/hic_results/matrix/{sample}/raw/"+str(bin_size)+"/{sample}_"+str(bin_size)+"_abs.bed"
     output:
         h5="matrices/{sample}_"+str(bin_size)+".h5"
+    benchmark:
+        "benchmarks/convert_to_h5.{sample}.txt"
     conda:
         "envs/hicexplorer.yaml"
     threads: threads
@@ -936,6 +970,8 @@ rule process_quantiles:
         bed="matrices/{sample}_"+str(bin_size)+"_abs.bed",
         valid_pairs="hicpro/{sample}/hic_results/data/{sample}/{sample}.allValidPairs",
         valid_pairs_link="matrices/{sample}.allValidPairs",
+    benchmark:
+        "benchmarks/process_quantiles.{sample}.txt"
     conda:
         "envs/cooler.yaml"
     shell:
@@ -958,6 +994,8 @@ rule generate_qc_plots1:
         files="quantiles/*/hichip_matrix/quantiles_nonzero.csv",
         name="hichip",
         all_files="quantiles/*/hichip_matrix/quantiles_all.csv"
+    benchmark:
+        "benchmarks/generate_qc_plots1.txt"
     log:
         os.path.join("logs", "quantiles1.log")
     conda:
@@ -977,6 +1015,8 @@ rule generate_qc_plots2:
         outdir="quantiles",
         files="quantiles/*/hichip_matrix/quantiles_all.csv",
         name="hichip_over1",
+    benchmark:
+        "benchmarks/generate_qc_plots2.txt"
     log:
         os.path.join("logs", "quantiles2.log")
     conda:
@@ -1037,6 +1077,8 @@ rule hichip_qc:
     params:
         mapping="hicpro/{sample}/bowtie_results/bwt2/{sample}/{sample}_"+organism+".bwt2pairs.pairstat",
         interactions="hicpro/{sample}/hic_results/stats/{sample}/{sample}_allValidPairs.mergestat",
+    benchmark:
+        "benchmarks/hichip_qc.{sample}.txt"
     log:
         "logs/hichip_qc.{sample}.log"
     conda:
@@ -1060,6 +1102,8 @@ rule multiqc:
         maps_qc=expand("qc/{sample}_maps_specific_qc.tsv", sample=samples) if pipeline in ["All", "Maps"] else []
     output:
         "qc/multiqc_report.html"
+    benchmark:
+        "benchmarks/multiqc.txt"
     log:
         "logs/multiqc.log"
     conda:
@@ -1081,6 +1125,8 @@ rule generate_valid_pairs_barplot:
         pattern="hichip_qc.tsv",
         out_dir="qc",
         out_prefix="hichip_valid_pairs",
+    benchmark:
+        "benchmarks/generate_valid_pairs_barplot.txt"
     conda:
         "envs/r.yaml"
     shell:
@@ -1100,6 +1146,8 @@ rule generate_frip_barplot:
         pattern="maps_specific_qc.tsv",
         out_dir="qc",
         out_prefix="hichip_frip",
+    benchmark:
+        "benchmarks/generate_frip_barplot.txt"
     conda:
         "envs/r.yaml"
     shell:
