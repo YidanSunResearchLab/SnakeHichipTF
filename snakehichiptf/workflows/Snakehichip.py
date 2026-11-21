@@ -182,6 +182,7 @@ def main():
         log_file.write("-" * 80 + "\n")  # Separator for clarity
         process = subprocess.Popen(
             snakemake_cmd,
+            env={**os.environ, "PYTHONNOUSERSITE": "1"},  # keep ~/.local packages out of the conda envs
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             universal_newlines=True

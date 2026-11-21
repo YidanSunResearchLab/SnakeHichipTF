@@ -10,16 +10,21 @@ RESOLUTION = as.numeric(args[4])
 
 # Input file for significant peaks
 inf = paste(INDIR, SET, '.', as.character(FDR), '.peaks', sep='')
-peaks_raw = fread(inf, header=TRUE, stringsAsFactors=FALSE)
-
 # Define the final column names
-final_colnames <- c('chr1', 'start1', 'end1', 'chr2', 'start2', 'end2', 'count', 
-                    'expected', 'fdr', 'ClusterLabel', 'ClusterSize', 'ClusterType', 
+final_colnames <- c('chr1', 'start1', 'end1', 'chr2', 'start2', 'end2', 'count',
+                    'expected', 'fdr', 'ClusterLabel', 'ClusterSize', 'ClusterType',
                     'ClusterNegLog10P', 'ClusterSummit')
 
-# Process significant interactions
-peaks = as.data.table(subset(peaks_raw, ClusterType != 'Singleton' | 
-                            (ClusterType == 'Singleton' & fdr < 1e-4)))
+# Process significant interactions. MAPS writes no .peaks file when no bin pair passes the
+# count/ratio/FDR cutoffs (e.g. low-depth libraries); report an empty set instead of failing.
+if (file.exists(inf)) {
+    peaks_raw = fread(inf, header=TRUE, stringsAsFactors=FALSE)
+    peaks = as.data.table(subset(peaks_raw, ClusterType != 'Singleton' |
+                                (ClusterType == 'Singleton' & fdr < 1e-4)))
+} else {
+    message("No MAPS peak file ", inf, ": no significant interactions at this FDR; writing an empty bedpe.")
+    peaks = data.table()
+}
 if (nrow(peaks) > 0) {
     peaks[, summit := 1 * (fdr == min(fdr)), by = lab]
     peaks$summit[peaks$ClusterType == 'Singleton'] = 1
