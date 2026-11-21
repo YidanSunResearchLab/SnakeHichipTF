@@ -44,6 +44,15 @@ if (length(args) < 6 || length(args) > 10) {
     } else {
         chroms = paste('chr', seq(1, n_chroms, 1), sep='')
     }
+    # Restrict to chromosomes for which MAPS.py produced regression input (reg_raw.<chr>.<SET>.and),
+    # so that subset genomes (e.g. the chr22-only test genome) work; unchanged for complete genomes.
+    avail = sub(paste0('^reg_raw\\.(.+)\\.', SET, '\\.and$'), '\\1',
+                list.files(INFDIR, pattern = paste0('^reg_raw\\..+\\.', SET, '\\.and$')))
+    autos = avail[grepl('^chr[0-9]+$', avail)]
+    if (length(autos) > 0) {
+        autos = autos[order(as.integer(sub('chr', '', autos)))]
+        chroms = c(autos, intersect(setdiff(chroms, paste0('chr', seq(1, n_chroms, 1))), avail))
+    }
     REG_TYPE = args[6]
     if (!(REG_TYPE %in% c('pospoisson', 'negbinom'))) {
         print(paste('Wrong regression choice. Your choice:', REG_TYPE, '. Available choices: pospoisson or negbinom'))

@@ -122,6 +122,42 @@ snakehichiptf-ui
 ```
 
 ---
+# Test Run with the Bundled Example Data
+
+The repository ships a small, self-consistent test set so the installation can be checked end to end:
+
+* `snakehichiptf/data/example_data/hg38.fa` — hg38 chr22
+* `snakehichiptf/data/example_data/test_fastq/MFG1chr22_R{1,2}.fastq.gz` — 300,000 read pairs from the
+  Middle Frontal Gyrus H3K27ac HiChIP library (GEO GSE147672, replicate 1) whose two ends map to chr22
+
+From the root of the cloned repository (relative paths are supported):
+
+```bash
+Genomesetup \
+  --organism hg38 \
+  --organism_fasta snakehichiptf/data/example_data/hg38.fa \
+  -o ./genome \
+  --restriction_enzyme mboi \
+  --bin_size 5000 \
+  --threads 12
+
+Snakehichip \
+  -i snakehichiptf/data/example_data/test_fastq \
+  --genome_dir ./genome \
+  -o ./test_output \
+  --organism hg38 \
+  --bin_size 5000 \
+  --threads 12
+```
+
+Expected results (in `./test_output`): ~300,000 HiC-Pro valid pairs, loop calls from FitHiChIP, HiC-DC+ and
+hichipper in `significant_interactions/`, a consensus set in `consensus_interactions/`, and a MultiQC report
+in `qc/`. MAPS is conservative and may report no significant interactions on this small single-chromosome
+test set. The first run also builds the Conda environments, which takes most of the time; afterwards the
+test completes in roughly 15–20 minutes on 12–32 cores.
+
+---
+
 # Quick Start Guide
 
 SnakeHichipTF provides several high-level commands.

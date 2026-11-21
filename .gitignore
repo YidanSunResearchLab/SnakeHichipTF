@@ -1,2 +1,4 @@
 *.old
 snakehichiptf/data/example_data/delete/
+__pycache__/
+*.pyc

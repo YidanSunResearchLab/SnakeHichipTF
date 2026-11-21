@@ -70,14 +70,15 @@ def main():
     output_dir = os.path.abspath(args.output_dir)
     organism = args.organism
     genome_dir = os.path.abspath(args.genome_dir)
-    enhancer_bedpe = args.enhancer_bedpe.split()
+    # Resolve input paths to absolute paths (Snakemake runs with --directory output_dir)
+    enhancer_bedpe = [os.path.abspath(f) for f in args.enhancer_bedpe.split()]
     samples = args.samples.split()
     mode = args.mode
     threads = args.threads
 
     # Input files: either bam list or fragments tsv list
-    atacseq_bam = args.atacseq_bam.split() if args.atacseq_bam else []
-    fragments_tsv = args.fragments_tsv.split() if args.fragments_tsv else []
+    atacseq_bam = [os.path.abspath(f) for f in args.atacseq_bam.split()] if args.atacseq_bam else []
+    fragments_tsv = [os.path.abspath(f) for f in args.fragments_tsv.split()] if args.fragments_tsv else []
     input_type = "bam" if atacseq_bam else "fragments_tsv"
     input_files = atacseq_bam if atacseq_bam else fragments_tsv
 

@@ -89,7 +89,14 @@ def init(p):
     input_data = input_data.transpose()
     params = validate_input_data(input_data)
 
-    chroms = ['chr' + str(i) for i in range(1, params['N_CHROMS'] + 1, 1)]
+    # Autosomes are taken from the genome feature file (GF_PATH) instead of assuming
+    # chr1..chrN, so that subset genomes (e.g. the chr22-only test genome) work.
+    # For a complete human/mouse genome this gives the same list as before.
+    import re
+    gf_chroms = pd.read_csv(params['GF_PATH'], sep='\t', header=None, usecols=[0])[0].astype(str).unique()
+    chroms = sorted([c for c in gf_chroms if re.match(r'^chr[0-9]+$', c)], key=lambda c: int(c[3:]))
+    if not chroms:
+        chroms = ['chr' + str(i) for i in range(1, params['N_CHROMS'] + 1, 1)]
     if params['SEX_CHROMS'] == 'X':
         chroms.append('chrX')
     elif params['SEX_CHROMS'] == 'Y':

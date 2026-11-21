@@ -40,7 +40,7 @@ def main():
     input_dir = os.path.abspath(args.input_dir)
     output_dir = os.path.abspath(args.output_dir)
     organism = args.organism
-    genome_dir = args.genome_dir
+    genome_dir = os.path.abspath(args.genome_dir)
     downsample_size = args.downsample_size
     reads = ["R1", "R2"]
     restriction_enzyme=args.restriction_enzyme
@@ -53,8 +53,9 @@ def main():
     optical_duplicate_distance = 0  # Hardcoded default
     mapq = 30  # Hardcoded default
     generate_hic = 1  # Hardcoded default
-    macs2_peaks = args.macs2_peaks
-    hicpro_params = args.hicpro_params
+    # Resolve optional file paths to absolute paths (Snakemake runs with --directory output_dir)
+    macs2_peaks = os.path.abspath(args.macs2_peaks) if args.macs2_peaks != "NA" else "NA"
+    hicpro_params = os.path.abspath(args.hicpro_params) if args.hicpro_params != "NA" else "NA"
     fithichip_BiasType = args.fithichip_BiasType
     hichipper_params = args.hichipper_params
     hicdc_params = args.hicdc_params

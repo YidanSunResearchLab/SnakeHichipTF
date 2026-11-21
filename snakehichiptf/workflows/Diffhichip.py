@@ -105,6 +105,28 @@ def main():
             sys.stderr.write(f"  - {p}\n")
         sys.exit(1)
 
+    # Snakemake runs with --directory output_dir, so relative paths inside the
+    # samplesheet (resolved here against the current directory) must be made absolute.
+    if any(not os.path.isabs(p) for p in sample_paths):
+        resolved_dir = os.path.join(output_dir, "samplesheet_resolved")
+        os.makedirs(resolved_dir, exist_ok=True)
+        resolved = os.path.join(resolved_dir, os.path.basename(samplesheet))
+        with open(samplesheet) as fin, open(resolved, "w") as fout:
+            fout.write(next(fin))
+            for line in fin:
+                if not line.strip():
+                    continue
+                fields = line.rstrip("\n").split("\t")
+                fields[0] = os.path.abspath(fields[0])
+                fout.write("\t".join(fields) + "\n")
+        samplesheet = resolved
+        sample_paths = [os.path.abspath(p) for p in sample_paths]
+
+    consensus_bedpe = os.path.abspath(args.consensus_bedpe) if args.consensus_bedpe else ""
+    if consensus_bedpe and not os.path.exists(consensus_bedpe):
+        sys.stderr.write(f"ERROR: consensus_bedpe not found: {consensus_bedpe}\n")
+        sys.exit(1)
+
     print("Detected sample files from samplesheet (first column):")
     for p in sample_paths:
         print(f"  {p}")
@@ -124,7 +146,7 @@ def main():
         f"fdr={args.fdr}",
         f"bin_size={args.bin_size}",
         f"fitType={args.fitType}",
-        f"consensus_bedpe={args.consensus_bedpe}",
+        f"consensus_bedpe={consensus_bedpe}",
     ]
 
     if args.conda_prefix:

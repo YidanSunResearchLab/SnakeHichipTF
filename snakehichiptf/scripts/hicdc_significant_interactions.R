@@ -191,7 +191,7 @@ hicdc2hic(gi_list,hicfile = hic_file_out,mode='normcounts')
 # Export to bedpe
 # Combine all GInteractions objects and filter for significant interactions
 all_gi <- gi_list[[1]]
-for (i in 2:length(gi_list)) {
+for (i in seq_along(gi_list)[-1]) {  # seq_along avoids 2:1 when only one chromosome is present
   all_gi <- c(all_gi, gi_list[[i]])
 }
 saveRDS(all_gi, file = paste0(output_dir, paste0("/Hicdcplus.",sample_name,".all_interactions.ginteraction.rds")))

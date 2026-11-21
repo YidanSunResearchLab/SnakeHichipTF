@@ -28,7 +28,9 @@ def main():
 
     # Check if the FASTA file exists
     organism = args.organism
-    organism_fasta = args.organism_fasta
+    # Resolve to an absolute path: Snakemake runs with --directory output_dir,
+    # so relative paths would otherwise be resolved against the wrong directory.
+    organism_fasta = os.path.abspath(args.organism_fasta) if args.organism_fasta != "NA" else "NA"
     fasta_path = f"{output_dir}/organisms/{organism}/{organism}.txt"
     if not os.path.exists(fasta_path):
         # If organism_fasta is not provided, raise an error
@@ -52,9 +54,9 @@ def main():
         #"--use-singularity",
         #"--singularity-args", f"-B {output_dir} -B {singularity_tmpdir} -B {singularity_cachedir}",
         "--config",
-        f"output_dir={args.output_dir}",
+        f"output_dir={output_dir}",
         f"organism={args.organism}",
-        f"organism_fasta={args.organism_fasta}",
+        f"organism_fasta={organism_fasta}",
         f"restriction_enzyme={args.restriction_enzyme}",
         f"bin_size={args.bin_size}",
         f"threads={args.threads}",

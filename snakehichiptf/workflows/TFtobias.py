@@ -30,11 +30,12 @@ def main():
     # Assign variables from parsed arguments
     output_dir = os.path.abspath(args.output_dir)
     organism = args.organism
-    genome_dir = args.genome_dir
-    atacseq_bam = args.atacseq_bam.split()  # Split into list
-    enhancer_bedpe = args.enhancer_bedpe.split()  # Split into list
+    genome_dir = os.path.abspath(args.genome_dir)
+    # Resolve input paths to absolute paths (Snakemake runs with --directory output_dir)
+    atacseq_bam = [os.path.abspath(f) for f in args.atacseq_bam.split()]
+    enhancer_bedpe = [os.path.abspath(f) for f in args.enhancer_bedpe.split()]
     samples = args.samples.split()  # Split into list
-    motifs = args.motifs  # Ensure absolute paths
+    motifs = [os.path.abspath(m) for m in args.motifs] if args.motifs != "NA" else "NA"
     atacorrect = args.atacorrect
     footprinting = args.footprinting
     plot_aggregate = args.plot_aggregate

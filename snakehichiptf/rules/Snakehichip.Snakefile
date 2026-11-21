@@ -58,9 +58,10 @@ PIPELINE_OUTPUTS = {
     ],
     "Hicdcplus": [
         "hicdcplus/{sample}/Hicdcplus.{sample}.significant_interactions.bedpe"
-    ]
-    "Consensus": [                                             
-        "consensus/{sample}.consensus_interactions.bedpe"
+    ],
+    # Consensus requires >= 2 callers, so it is only built when pipeline == "All"
+    "Consensus": [
+        "consensus_interactions/{sample}.consensus_interactions.bedpe"
     ]
 
 }
@@ -233,7 +234,10 @@ rule macs2_callpeak:
         peaks="peaks/{sample}_peaks.narrowPeak",
     params:
         outdir="peaks",
-        macs2_string="-q 0.1 --extsize 200 --nomodel --keep-dup all",  
+        # Stricter defaults (revision): q 0.01 and MACS2 default duplicate handling.
+        # The former "-q 0.1 --keep-dup all" on the non-deduplicated HiC-Pro BAM produced
+        # >500k peaks covering 6-12% of the genome, which saturates MAPS AND/XOR binning.
+        macs2_string="-q 0.01 --extsize 200 --nomodel",
         genome = lambda wildcards: "hs" if organism.startswith("hg") else organism[:2],
         name="{sample}",
     log:
@@ -1115,39 +1119,34 @@ rule generate_frip_barplot:
 
 rule consensus_interactions:
     input:
-        # Each caller file is optional: if a caller was not run, pass an empty
-        # string and the Python script will skip it gracefully.
-        fithichip  = lambda wc: f"significant_interactions/FitHiChIP.{wc.sample}.interactions.peaktoall.significant.bedpe"
-                                 if pipeline in ["All", "Fithichip"] else [],
-        hicdcplus  = lambda wc: f"significant_interactions/Hicdcplus.{wc.sample}.significant_interactions.bedpe"
-                                 if pipeline in ["All", "Hicdcplus"] else [],
-        hichipper  = lambda wc: f"significant_interactions/Hichipper.{wc.sample}.significant.interactions.bedpe"
-                                 if pipeline in ["All", "Hichipper"] else [],
-        maps       = lambda wc: f"significant_interactions/Maps.{wc.sample}.{resolution}k.sig3Dinteractions.bedpe"
-                                 if pipeline in ["All", "Maps"] else [],
+        # Native outputs of each caller (same paths as get_optional_inputs).
+        # Only built when pipeline == "All", i.e. all four callers are run.
+        fithichip = "fithichip/{sample}/FitHiChIP_peaktoall_BinSize"+str(bin_size)+"/FitHiChIP.{sample}.interactions.peaktoall.significant.bedpe",
+        hicdcplus = "hicdcplus/{sample}/Hicdcplus.{sample}.significant_interactions.bedpe",
+        hichipper = "hichipper/Hichipper.{sample}.significant.interactions.bedpe",
+        maps      = "maps/{sample}/Maps.{sample}."+str(resolution)+"k.sig3Dinteractions.bedpe",
     output:
         consensus  = "consensus_interactions/{sample}.consensus_interactions.bedpe",
     params:
         binsize    = bin_size,
-        min_support= 2 # #config.get("consensus_min_support", 2),  # set in config.yaml
+        min_support= config.get("consensus_min_support", 2),
     log:
         "logs/consensus_interactions.{sample}.log"
     benchmark:
         "benchmarks/consensus_interactions.{sample}.txt"
     conda:
-        "envs/basic.yaml"   # needs python + pandas (already in most envs)
+        "envs/consensus.yaml"   # python>=3.8 + pandas (consensus_interactions.py uses f-strings)
     shell:
         """
         mkdir -p consensus_interactions
-
         python {script_dir}/../scripts/consensus_interactions.py \
-            {("--fithichip "  + input.fithichip  ) if input.fithichip  else ""} \
-            {("--hicdcplus "  + input.hicdcplus  ) if input.hicdcplus  else ""} \
-            {("--hichipper "  + input.hichipper  ) if input.hichipper  else ""} \
-            {("--maps "       + input.maps       ) if input.maps        else ""} \
-            --binsize     {params.binsize}      \
-            --min-support {params.min_support}  \
-            --out         {output.consensus}    \
+            --fithichip {input.fithichip} \
+            --hicdcplus {input.hicdcplus} \
+            --hichipper {input.hichipper} \
+            --maps      {input.maps} \
+            --binsize     {params.binsize} \
+            --min-support {params.min_support} \
+            --out         {output.consensus} \
             > {log} 2>&1
         """
 
