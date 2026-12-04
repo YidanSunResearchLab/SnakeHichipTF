@@ -14,7 +14,11 @@ genome_dir = config["genome_dir"]
 atacseq_bam = config["atacseq_bam"].split()  # Split space-separated BAM files
 enhancer_bed = config["enhancer_bedpe"].split()  # Split space-separated BEDPE files
 samples = config["samples"]
+# motifs: "NA" (use the bundled default set) or one or more motif files / directories (JASPAR, PFM or MEME)
 motifs = config["motifs"]
+if isinstance(motifs, str):
+    motifs = [] if motifs in ("NA", "") else motifs.split()
+motif_inputs = " ".join(motifs) if motifs else "NA"
 atacorrect = config["atacorrect"]
 footprinting = config["footprinting"]
 plot_aggregate = config["plot_aggregate"]
@@ -75,9 +79,8 @@ rule format_motifs:
     output:
         joined = os.path.join("tobias", "motifs", "all_motifs.txt")
     params:
-        motifdir = os.path.join("tobias", "motifs", "individual"),
         default_motifs = default_motifs,
-        motifs = motifs,
+        motifs = motif_inputs,
     threads: threads
     conda: "envs/tobias.yaml"
     log: os.path.join(output_dir, "logs", "format_motifs.log")
@@ -85,21 +88,13 @@ rule format_motifs:
     localrule: True
     shell:
         """
-        mkdir -p {params.motifdir} && \
+        mkdir -p $(dirname {output.joined})
         if [ "{params.motifs}" = "NA" ]; then
             cp {params.default_motifs} {output.joined} 2> {log}
         else
-            echo "Copying from {params.motifs} to {params.motifdir}" &>> {log} && \
-            cp {params.motifs}/* {params.motifdir} 2>> {log} && \
-            format=$(for f in {params.motifdir}/*; do grep -oE '\.(jaspar|pfm|meme)$' <<< "$f" | sed 's/\.//'; break; done) && echo "$format" &>> {log}
-            if [ -z "$format" ]; then
-                echo "Error: Unknown motif format in {params.motifdir}" &>> {log}
-                exit 1
-            else
-                TOBIAS FormatMotifs --input {params.motifdir} --format "$format" --task join --output {output.joined} &>> {log}
-            fi
+            # FormatMotifs reads files or directories in JASPAR, PFM or MEME format and joins them into one file
+            TOBIAS FormatMotifs --input {params.motifs} --format jaspar --task join --output {output.joined} &> {log}
         fi
-        
         """
         
 # 4. TOBIAS ATACorrect
@@ -178,11 +173,11 @@ checkpoint get_TF_ids:
     log: os.path.join(output_dir, "logs", "get_tf_ids_{sample}.log")
     benchmark: os.path.join(output_dir, "benchmarks", "get_tf_ids_{sample}.txt")
     run:
-        bindetect_dir = os.path.dirname(os.path.dirname(params.bindetect))  # Get bindetect directory
-        # Corrected glob_wildcards without sample keyword
-        wildcard_results = glob_wildcards(os.path.join(bindetect_dir, "{TF}", "beds", "{TF}_{sample}_bound.bed"))
-        # Filter TFs for the current sample
-        tf_ids = [tf for tf, sample in zip(wildcard_results.TF, wildcard_results.sample) if sample == wildcards.sample]
+        # BINDetect writes one folder per motif, <bindetect>/<TF>/beds/<TF>_<sample>_bound.bed; list the motifs that
+        # have a bound-sites file for this sample (TF and sample names may contain underscores, so no glob_wildcards)
+        bindetect_dir = params.bindetect
+        tf_ids = sorted(d for d in os.listdir(bindetect_dir)
+                        if os.path.isfile(os.path.join(bindetect_dir, d, "beds", f"{d}_{wildcards.sample}_bound.bed")))
         with open(output.tf_list, "w") as f:
             f.write("\n".join(tf_ids))
 

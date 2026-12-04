@@ -4,17 +4,17 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - r-base
-  - r-optparse
-  - r-ggplot2
-  - r-data.table
-  - r-splines2
-  - r-fdrtool
-  - r-parallelly
-  - r-plyr
-  - r-dplyr
-  - bioconductor-genomicranges
-  - bioconductor-edger
-  - bedtools
-  - networkx
-  - python
+  - r-base=4.5.3
+  - r-optparse=1.8.2
+  - r-ggplot2=4.0.4
+  - r-data.table=1.18.6.1
+  - r-splines2=0.5.4
+  - r-fdrtool=1.2.18
+  - r-parallelly=1.50.0
+  - r-plyr=1.8.9
+  - r-dplyr=1.2.1
+  - bioconductor-genomicranges=1.64.0
+  - bioconductor-edger=4.10.7
+  - bedtools=2.31.1
+  - networkx=3.7
+  - python=3.15.2

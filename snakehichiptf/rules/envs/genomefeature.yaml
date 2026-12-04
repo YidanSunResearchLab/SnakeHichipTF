@@ -4,9 +4,9 @@ channels:
   - bioconda
   - conda-forge
 dependencies:
-  - pandas
-  - biopython
-  - ucsc-bigwigaverageoverbed
-  - ucsc-wigtobigwig
-  - ucsc-bigwigtobedgraph
+  - pandas=0.24.2
+  - biopython=1.68
+  - ucsc-bigwigaverageoverbed=377
+  - ucsc-wigtobigwig=377
+  - ucsc-bigwigtobedgraph=377
   

@@ -138,7 +138,7 @@ if mode == "bulk":
             entity         = entity,
             project        = project,
             footprints_arg = f"--footprints_bed {config['footprints_bed']}" if config.get("footprints_bed") else "",
-            regions_arg    = f"--regions_bed {os.path.join(output_dir, 'merged_enhancers.bed')}" if config.get("enhancer_bed") else "",
+            regions_arg    = f"--regions_bed {os.path.join(output_dir, 'merged_enhancers.bed')}" if config.get("enhancer_bedpe") else "",
             n_regions      = 10,
         conda:
             "envs/scprinter_gpu.yaml"
@@ -164,11 +164,11 @@ if mode == "bulk":
             exec > >(tee "$out_file") 2> >(tee "$err_file" >&2)
             echo "===== $(date) ====="
 
-            export LD_LIBRARY_PATH="${{CONDA_PREFIX}}/lib:$LD_LIBRARY_PATH"
+            export LD_LIBRARY_PATH="${{CONDA_PREFIX}}/lib:${{LD_LIBRARY_PATH:-}}"
             export NUMBA_DISABLE_JIT=1
             echo "[DEBUG] LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
 
-            echo "[DEBUG] CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+            echo "[DEBUG] CUDA_VISIBLE_DEVICES=${{CUDA_VISIBLE_DEVICES:-}}"
             nvidia-smi || true
 
             python {script_dir}/../scripts/scprinter_main.py \
@@ -210,10 +210,10 @@ else:
             r"""
             set -euo pipefail
 
-            echo "[DEBUG] CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+            echo "[DEBUG] CUDA_VISIBLE_DEVICES=${{CUDA_VISIBLE_DEVICES:-}}"
             nvidia-smi || true
 
-            export LD_LIBRARY_PATH="${{CONDA_PREFIX}}/lib:$LD_LIBRARY_PATH"
+            export LD_LIBRARY_PATH="${{CONDA_PREFIX}}/lib:${{LD_LIBRARY_PATH:-}}"
             echo "[DEBUG] LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
             export NUMBA_DISABLE_JIT=1
 

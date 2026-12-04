@@ -124,13 +124,20 @@ snakehichiptf-ui
 ---
 # Test Run with the Bundled Example Data
 
-The repository ships a small, self-consistent test set so the installation can be checked end to end:
+The repository ships a small, self-consistent test set (hg38 chromosome 22; H3K27ac HiChIP and ATAC-seq of the
+human middle frontal gyrus (MFG) and substantia nigra (SN), GEO GSE147672) so that every module can be checked end to end:
 
 * `snakehichiptf/data/example_data/hg38.fa` — hg38 chr22
-* `snakehichiptf/data/example_data/test_fastq/MFG1chr22_R{1,2}.fastq.gz` — 300,000 read pairs from the
-  Middle Frontal Gyrus H3K27ac HiChIP library (GEO GSE147672, replicate 1) whose two ends map to chr22
+* `snakehichiptf/data/example_data/test_fastq/MFG1chr22_R{1,2}.fastq.gz` — 300,000 read pairs from the MFG HiChIP
+  library (replicate 1) whose two ends map to chr22 (input of `Snakehichip`)
+* `snakehichiptf/data/example_data/test_diffhichip/` — HiC-DC+ interaction counts of chr22:37–40 Mb for two MFG and two
+  SN HiChIP libraries and the samplesheet (input of `Diffhichip`)
+* `snakehichiptf/data/example_data/test_atac/` — about 200,000 chr21 and 200,000 chr22 ATAC-seq reads each from one
+  MFG and one SN library (input of `TFtobias` and `TFscprinter`; `TFscprinter` trains on chr22 and validates on chr21)
 
-From the root of the cloned repository (relative paths are supported):
+Run the commands below from the root of the cloned repository (relative paths are supported).
+
+**1. Genome setup and HiChIP processing**
 
 ```bash
 Genomesetup \
@@ -153,8 +160,53 @@ Snakehichip \
 Expected results (in `./test_output`): ~300,000 HiC-Pro valid pairs, loop calls from FitHiChIP, HiC-DC+ and
 hichipper in `significant_interactions/`, a consensus set in `consensus_interactions/`, and a MultiQC report
 in `qc/`. MAPS is conservative and may report no significant interactions on this small single-chromosome
-test set. The first run also builds the Conda environments, which takes most of the time; afterwards the
-test completes in roughly 15–20 minutes on 12–32 cores.
+test set.
+
+**2. Differential analysis (two MFG vs two SN libraries)**
+
+```bash
+Diffhichip \
+  -s snakehichiptf/data/example_data/test_diffhichip/samplesheet_MFG_vs_SN.tsv \
+  -o ./test_diff \
+  --threads 4 \
+  --bin_size 5000 \
+  --fitType mean \
+  --fdr 0.05
+```
+
+Expected results (in `./test_diff/differential_interactions_hicdcplus_samplesheet_MFG_vs_SN/`): the hicdcdiff table of
+chr22 (`diff_res*_chr22.txt.gz`) with log2 fold changes and P values for every tested interaction, and diagnostic plots.
+
+**3. TF footprinting of the interaction anchors**
+
+```bash
+TFtobias \
+  -o ./test_tf \
+  --organism hg38 \
+  --genome_dir ./genome \
+  --atacseq_bam "snakehichiptf/data/example_data/test_atac/MFG1_chr21_chr22_ATAC.bam snakehichiptf/data/example_data/test_atac/SN1_chr21_chr22_ATAC.bam" \
+  --enhancer_bedpe "test_output/significant_interactions/Hicdcplus.MFG1chr22.significant_interactions.bedpe" \
+  --samples "MFG1 SN1" \
+  --threads 12
+
+TFscprinter \
+  -o ./test_tf \
+  --organism hg38 \
+  --genome_dir ./genome \
+  --atacseq_bam "snakehichiptf/data/example_data/test_atac/MFG1_chr21_chr22_ATAC.bam snakehichiptf/data/example_data/test_atac/SN1_chr21_chr22_ATAC.bam" \
+  --enhancer_bedpe "test_output/significant_interactions/Hicdcplus.MFG1chr22.significant_interactions.bedpe" \
+  --samples "MFG1 SN1" \
+  --threads 12
+```
+
+Expected results (in `./test_tf`): TOBIAS footprint tracks, BINDetect results comparing MFG1 and SN1, bound sites per
+sample and aggregate plots in `tobias/MFG1_SN1/`, and scPrinter TF binding scores (`TFBS_scores.csv`) in
+`scprinter/MFG1_SN1/seq2print/`. `TFscprinter` trains seq2PRINT models and therefore requires an NVIDIA GPU (it stops
+with an error message on machines without one). On first use, scPrinter downloads its hg38 resources (genome, Tn5 bias
+model and motif databases) and builds a bias track, about 31 GB in total, into `~/.cache/scprinter`; to store them on a
+disk with more space, set `export SCPRINTER_DATA=/path/to/scprinter_cache` before running `TFscprinter`.
+
+The first run of each module builds its Conda environments, which takes most of the time. In a fresh installation with `--threads 12` (Conda environments included), the commands above took about 24 min (Genomesetup), 31 min (Snakehichip), 6 min (Diffhichip) and 59 min (TFtobias); later runs reuse the environments and are much faster.
 
 ---
 
@@ -229,19 +281,20 @@ Diffhichip \
 
 ### Outputs:
 
-* Differential interaction results
-* FDR-filtered loop sets
+* hicdcdiff results for every tested interaction (log2 fold change, P value, adjusted P value), per chromosome
+* Diagnostic plots
 
 ---
 
 ## 4️⃣ TF Binding Analysis via scPrinter
 
-Run AI-based TF binding inference using ATAC-seq input and loop regions.
+Run AI-based TF binding inference using ATAC-seq input and loop regions (requires an NVIDIA GPU).
 
 ```bash
 TFscprinter \
   -o /path/to/output_directory/ \
   --organism hg38 \
+  --genome_dir /path/to/genome \
   --atacseq_bam "/path/to/sample.bam" \
   --enhancer_bedpe "/path/to/significant_loops.bedpe" \
   --samples "Sample1" \
@@ -264,11 +317,12 @@ TFscprinter \
 TFtobias \
   -o /path/to/output_directory/ \
   --organism hg38 \
+  --genome_dir /path/to/genome \
   --atacseq_bam "/path/to/sample1.bam /path/to/sample2.bam" \
   --enhancer_bedpe "/path/to/sample1.bedpe /path/to/sample2.bedpe" \
   --samples "Sample1 Sample2" \
   --threads 32 \
-  --motif "/path/to/JASPAR2024_CORE_non-redundant_pfms.meme"
+  --motifs "/path/to/JASPAR2024_CORE_non-redundant_pfms.meme"
 ```
 
 ### Outputs:
@@ -300,11 +354,11 @@ SnakeHichipTF/
 
 Detailed documentation for each module:
 
-- [Genomesetup.py](snakehichiptf/docs/Genomesetup.md)
-- [Snakehichip.py](snakehichiptf/docs/Snakehichip.md)
-- [Diffhichip.py](snakehichiptf/docs/Diffhichip.md)
-- [TFscprinter.py](snakehichiptf/docs/TFscprinter.md)
-- [TFtobias.py](snakehichiptf/docs/TFtobias.md)
+- [Genomesetup](snakehichiptf/docs/Genomesetup.md)
+- [Snakehichip](snakehichiptf/docs/Snakehichip.md)
+- [Diffhichip](snakehichiptf/docs/Diffhichip.md)
+- [TFscprinter](snakehichiptf/docs/TFscprinter.md)
+- [TFtobias](snakehichiptf/docs/TFtobias.md)
 
 See the `docs/` directory for command-level explanations.
 

@@ -6,6 +6,7 @@ dependencies:
   - bioconductor-hicdcplus=1.14.0
   - bioconductor-genomicranges=1.58.0
   - r-dplyr=1.1.4
+  - r-dbplyr=2.5.0        # dbplyr 2.6.0 needs dplyr >= 1.2 (filter_out) but its conda package allows 1.1.4
   - r-optparse=1.7.5
   - bioconductor-deseq2=1.46.0
   - java-jdk=8.0.112

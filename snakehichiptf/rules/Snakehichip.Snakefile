@@ -234,10 +234,10 @@ rule macs2_callpeak:
         peaks="peaks/{sample}_peaks.narrowPeak",
     params:
         outdir="peaks",
-        # Stricter defaults (revision): q 0.01 and MACS2 default duplicate handling.
-        # The former "-q 0.1 --keep-dup all" on the non-deduplicated HiC-Pro BAM produced
-        # >500k peaks covering 6-12% of the genome, which saturates MAPS AND/XOR binning.
-        macs2_string="-q 0.01 --extsize 200 --nomodel",
+        # Peaks for FitHiChIP, hichipper, FRiP and the feather QC (parameters of the published analysis).
+        # MAPS uses its own, stricter peaks (rule maps_macs2_callpeak): these permissive peaks
+        # (>500k, 6-12% of the genome) would make almost every bin a peak bin in the MAPS AND/XOR model.
+        macs2_string="-q 0.1 --extsize 200 --nomodel --keep-dup all",
         genome = lambda wildcards: "hs" if organism.startswith("hg") else organism[:2],
         name="{sample}",
     log:
@@ -713,6 +713,7 @@ rule feather_split:
     output:
         bedpe="maps_feather/{sample}/{sample}.long.intra.bedpe",
         qc="maps_feather/{sample}/{sample}.feather.qc",
+        shrt="maps_feather/{sample}/{sample}.shrt.vip.bed",   # short-range reads (peaks are used for QC only)
     params:
         out_dir="maps_feather/{sample}",
         peaks="peaks/{sample}_peaks.narrowPeak" if macs2_peaks == "NA" else macs2_peaks,
@@ -755,20 +756,43 @@ rule feather_process_qc:
             cat {input.qc} >> {output.qc} 2>> {log}
         """
 
+# MAPS peaks: MACS2 on the Chromap-deduplicated short-range reads of the MAPS preprocessing (q 0.01)
+rule maps_macs2_callpeak:
+    input:
+        shrt="maps_feather/{sample}/{sample}.shrt.vip.bed",
+    output:
+        peaks="maps_peaks/{sample}_peaks.narrowPeak",
+    params:
+        outdir="maps_peaks",
+        macs2_string="-q 0.01 --extsize 200 --nomodel",
+        genome = lambda wildcards: "hs" if organism.startswith("hg") else organism[:2],
+        name="{sample}",
+    log:
+        "logs/maps_macs2_callpeak.{sample}.log",
+    benchmark:
+        "benchmarks/maps_macs2_callpeak.{sample}.txt",
+    threads: 1
+    conda:
+        "envs/hichipper.yaml"
+    shell:
+        """
+        macs2 callpeak -t {input.shrt} -f BED -g {params.genome} {params.macs2_string} --outdir {params.outdir} --name {params.name} > {log} 2>&1
+        """
+
 # Rule to make MAPS runfile
 rule maps_make_runfile:
     input:
         qc="maps_feather/{sample}/{sample}.long.intra.bedpe",
-        fragment = expand(genome_dir + "/organisms/{organism}/{restriction_enzyme}/{bin_size}/restriction_enzyme.organism.txt", 
+        fragment = expand(genome_dir + "/organisms/{organism}/{restriction_enzyme}/{bin_size}/restriction_enzyme.organism.txt",
                          organism=organism, restriction_enzyme=restriction_enzyme, bin_size=bin_size),
-        peaks="peaks/{sample}_peaks.narrowPeak",
+        peaks="maps_peaks/{sample}_peaks.narrowPeak",
     output:
         "maps/{sample}/maps_{sample}.maps"
     params:
         out_dir = "maps/{sample}",
         feather_dir = "maps_feather/{sample}",
         chr_count = expand(genome_dir+"/organisms/{organism}/{organism}.autosome.count.txt", organism=organism),  # Dependency on calculated count
-        peaks="peaks/{sample}_peaks.narrowPeak" if macs2_peaks == "NA" else macs2_peaks,
+        peaks="maps_peaks/{sample}_peaks.narrowPeak" if macs2_peaks == "NA" else macs2_peaks,
     log:
         "logs/maps_make_runfile.{sample}.log"
     benchmark:
@@ -1043,7 +1067,7 @@ rule fastqc:
         "envs/basic.yaml"
     shell:
         """
-        fastqc -t {threads} {input.fastq} -o fastqc 2>> {log}
+        fastqc -t {threads} {input.fastq} --outdir fastqc 2>> {log}
         """
 
 def get_optional_inputs(wildcards):

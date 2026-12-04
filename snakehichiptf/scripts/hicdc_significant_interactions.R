@@ -211,8 +211,8 @@ fwrite(bedpe_df,
        row.names = FALSE, col.names = TRUE)
 
 sig_bedpe_df <- bedpe_df[qvalue <= fdr, ]
-sig_bedpe_df$start1 <- sig_bedpe_df$start1 - 1
-sig_bedpe_df$start2 <- sig_bedpe_df$start2 - 1
+sig_bedpe_df$startI <- sig_bedpe_df$startI - 1   # 0-based starts in the BEDPE (columns were renamed above)
+sig_bedpe_df$startJ <- sig_bedpe_df$startJ - 1
 fwrite(sig_bedpe_df, 
        paste0(output_dir, paste0("/Hicdcplus.",sample_name,".significant_interactions.bedpe")), sep = "\t", quote = FALSE, 
        row.names = FALSE, col.names = TRUE)

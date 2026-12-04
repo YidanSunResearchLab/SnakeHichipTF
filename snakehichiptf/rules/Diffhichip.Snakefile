@@ -29,6 +29,10 @@ def sample_conditions_from_samplesheet(ss):
     return samples_comparison
     
 samples_comparison = sample_conditions_from_samplesheet(samplesheet)
+# optional list of interactions to test (BEDPE of any caller or consensus output); an empty --config value arrives as
+# None; consensus_bedpe / consensus_min_support are accepted for backward compatibility
+interactions_bedpe = config.get("interactions_bedpe") or config.get("consensus_bedpe") or ""
+min_support = config.get("min_support") or config.get("consensus_min_support") or 1
 
 rule all:
     input:
@@ -41,8 +45,8 @@ rule hicdc_differential_interactions:
     input:
         samplesheet=samplesheet,
         sample_bedpes=lambda wildcards: sample_paths_from_samplesheet(samplesheet),
-        # NEW: optional consensus file — set consensus_bedpe="" in config to skip
-        consensus=config.get("consensus_bedpe", ""),
+        # optional interaction list (no input when --interactions_bedpe is not given)
+        interactions=lambda wildcards: [interactions_bedpe] if interactions_bedpe else [],
     output:
         pdf=f"{outdir}/hicdcdiff_sessionInfo.txt",
     params:
@@ -51,11 +55,8 @@ rule hicdc_differential_interactions:
         fdr=fdr,
         binsize=bin_size,
         fitType=fitType,
-        min_support=config.get("consensus_min_support", 2),
-        # only pass --consensus flag when the file is actually provided
-        consensus_arg=lambda wildcards, input:
-            f"--consensus {input.consensus} --min_support {config.get('consensus_min_support', 2)}"
-            if input.consensus and input.consensus != "" else "",
+        # only pass --interactions when a list is provided
+        interactions_arg=(f"--interactions {interactions_bedpe} --min_support {min_support}" if interactions_bedpe else ""),
     log:
         f"logs/differential_interactions_hicdc.{samplesheet_tag}.log"
     benchmark:
@@ -72,7 +73,7 @@ rule hicdc_differential_interactions:
           --fitType     {params.fitType}     \
           --binsize     {params.binsize}     \
           --fdr         {params.fdr}         \
-          {params.consensus_arg}             \
+          {params.interactions_arg}          \
           > {log} 2>&1
         """
 

@@ -35,7 +35,8 @@ def main():
     atacseq_bam = [os.path.abspath(f) for f in args.atacseq_bam.split()]
     enhancer_bedpe = [os.path.abspath(f) for f in args.enhancer_bedpe.split()]
     samples = args.samples.split()  # Split into list
-    motifs = [os.path.abspath(m) for m in args.motifs] if args.motifs != "NA" else "NA"
+    # accept "--motifs a.meme b.meme" as well as "--motifs 'a.meme b.meme'"
+    motifs = [os.path.abspath(x) for m in args.motifs for x in m.split()] if args.motifs != "NA" else "NA"
     atacorrect = args.atacorrect
     footprinting = args.footprinting
     plot_aggregate = args.plot_aggregate

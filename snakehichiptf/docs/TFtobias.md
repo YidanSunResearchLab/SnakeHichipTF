@@ -28,11 +28,12 @@ TFtobias [options]
 TFtobias \
   -o /path/to/hichipsnake/step/output/directory/ \
   --organism hg38 \
+  --genome_dir /path/to/genome \
   --atacseq_bam "sample1.bam sample2.bam" \
   --enhancer_bedpe "sample1.significantInteractions.bedpe" \
   --samples "sample1 sample2" \
   --threads 100 \
-  --motif "/path/to/JASPAR2024_CORE_non-redundant_pfms_meme03142025"
+  --motifs "/path/to/JASPAR2024_CORE_non-redundant_pfms_meme03142025"
 ```
 
 ## TFtobias Output

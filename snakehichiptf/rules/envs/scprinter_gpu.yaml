@@ -1,47 +1,38 @@
 name: scprinter_gpu
 channels:
-  - pytorch
-  - nvidia
   - conda-forge
   - bioconda
-
 dependencies:
-  - python=3.13
-
-  # ---- PyTorch CUDA (choose ONE CUDA version) ----
-  - pytorch
-  - torchvision
-  - torchaudio
-  - pytorch-cuda=12.1
-
+  # scPrinter supports Python >= 3.8 and < 3.13 (pyproject.toml of scPrinter)
+  - python=3.11.18
   # ---- core scientific ----
-  - numpy
-  - pandas
-  - scipy
-  - scikit-learn
-  - matplotlib
-  - tqdm
-
+  - numpy=2.4.6
+  - pandas=2.3.3
+  - scipy=1.17.1
+  - scikit-learn=1.9.1
+  - matplotlib=3.11.2
+  - seaborn=0.13.2
+  - tqdm=4.70.1
+  - h5py=3.16.0
+  - pooch=1.9.0
   # ---- single-cell IO ----
-  - anndata>=0.8
-  - scanpy>=1.9
-  - h5py
-
+  - anndata=0.12.19
+  - scanpy=1.11.5
   # ---- genomics utils ----
-  - pybigwig
-  - pyranges
+  - pybigwig=0.3.30
+  - pyranges=0.1.7
   - pyfaidx
-  - biopython
-  - gffutils
-
+  - biopython=1.88
+  - gffutils=0.14
+  - pybedtools=0.12.1
   # ---- peak calling / BAM utils ----
-  - macs2
-  - samtools
-  - bedtools
-  - htslib
-
-  # ---- pip installs ----
+  - macs2=2.2.9.1
+  - samtools=1.25
+  - bedtools=2.31.1
+  - htslib=1.25
   - pip
   - pip:
-      - "scprinter @ git+https://github.com/buenrostrolab/scPrinter.git"
-      - ema-pytorch
+      # PyTorch wheels from PyPI include the CUDA 12 runtime; seq2PRINT training needs an NVIDIA GPU
+      - torch==2.5.1
+      - ema-pytorch==0.8.3
+      - "scprinter @ git+https://github.com/buenrostrolab/scPrinter.git@3cb30bb5fbe36b281005dcd06d655d4b450ab7d9"

@@ -1,0 +1,5 @@
+samplename	condition
+snakehichiptf/data/example_data/test_diffhichip/SN1chr22.all_interactions.bedpe.gz	SubstantiaNigra
+snakehichiptf/data/example_data/test_diffhichip/SN2chr22.all_interactions.bedpe.gz	SubstantiaNigra
+snakehichiptf/data/example_data/test_diffhichip/MFG1chr22.all_interactions.bedpe.gz	MiddleFrontalGyrus
+snakehichiptf/data/example_data/test_diffhichip/MFG2chr22.all_interactions.bedpe.gz	MiddleFrontalGyrus

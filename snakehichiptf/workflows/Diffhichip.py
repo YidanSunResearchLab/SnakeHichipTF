@@ -55,9 +55,17 @@ def main():
     parser.add_argument("--fdr", type=float, default=0.05, help="FDR threshold passed to pipeline (default: 0.05).")
     parser.add_argument("--bin_size", type=int, default=5000, help="Bin size passed to pipeline (default: 5000).")
     parser.add_argument("--fitType", default="mean", help="fitType passed to pipeline (default: mean).")
-    parser.add_argument(                                              # <-- 加这三行
-        "--consensus_bedpe", default="",
-        help="(optional) consensus BEDPE from consensus_interactions.py"
+    parser.add_argument(
+        "--interactions_bedpe", "--consensus_bedpe", dest="interactions_bedpe", default="",
+        help="(optional) interactions to test instead of all interactions called by HiC-DC+ (q <= --fdr in any sample): "
+             "a BEDPE file of any caller (first six columns chr1 start1 end1 chr2 start2 end2, header optional) or the "
+             "output of the consensus module (columns chr start1 end1 start2 end2 support ...). Each anchor is assigned "
+             "to the --bin_size bin containing its midpoint; trans interactions are ignored. --consensus_bedpe is an alias."
+    )
+    parser.add_argument(
+        "--min_support", type=int, default=1,
+        help="if the interaction list has a 'support' column (consensus output), test only interactions supported by at "
+             "least this many callers (default: 1 = all rows)"
     )
     parser.add_argument(
         "--conda_prefix", default=None,
@@ -122,9 +130,9 @@ def main():
         samplesheet = resolved
         sample_paths = [os.path.abspath(p) for p in sample_paths]
 
-    consensus_bedpe = os.path.abspath(args.consensus_bedpe) if args.consensus_bedpe else ""
-    if consensus_bedpe and not os.path.exists(consensus_bedpe):
-        sys.stderr.write(f"ERROR: consensus_bedpe not found: {consensus_bedpe}\n")
+    interactions_bedpe = os.path.abspath(args.interactions_bedpe) if args.interactions_bedpe else ""
+    if interactions_bedpe and not os.path.exists(interactions_bedpe):
+        sys.stderr.write(f"ERROR: interactions_bedpe not found: {interactions_bedpe}\n")
         sys.exit(1)
 
     print("Detected sample files from samplesheet (first column):")
@@ -146,7 +154,8 @@ def main():
         f"fdr={args.fdr}",
         f"bin_size={args.bin_size}",
         f"fitType={args.fitType}",
-        f"consensus_bedpe={consensus_bedpe}",
+        f"interactions_bedpe={interactions_bedpe}",
+        f"min_support={args.min_support}",
     ]
 
     if args.conda_prefix:

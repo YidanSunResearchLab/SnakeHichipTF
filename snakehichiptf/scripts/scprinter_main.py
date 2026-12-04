@@ -23,6 +23,7 @@ import re
 from sklearn.preprocessing import OneHotEncoder
 import glob
 import argparse
+import sys
 import snapatac2 as snap
 import pyBigWig as pw
 from pathlib import Path
@@ -65,6 +66,26 @@ def patch_scprinter_shift_detection_read_csv():
     except Exception as e:
         print(f"[WARN] Failed to patch scprinter shift_detection read_csv: {e}")
 # ------------------------------------------------------------------------
+
+def choose_split(peaks_bed, default_split):
+    """Chromosome split of the peaks into training, validation and test sets for seq2PRINT.
+    seq2PRINT holds out whole chromosomes (scPrinter default: fold 0 of the genome). If the data cover only a few
+    chromosomes (e.g. the bundled test data, chr21 and chr22), one of these sets is empty and training fails; the
+    chromosome with the fewest peaks is then used for validation and test and the others for training.
+    Returns None when the default split can be used."""
+    counts = pd.read_csv(peaks_bed, sep="\t", header=None, usecols=[0])[0].astype(str).value_counts()
+    present = set(counts.index)
+    if all(present & set(default_split[k]) for k in ("train", "valid", "test")):
+        return None
+    if len(counts) < 2:
+        sys.exit("[ERROR] seq2PRINT needs peaks on at least two chromosomes (one for training, one for validation); "
+                 "found peaks only on " + ", ".join(counts.index))
+    held = counts.index[-1]
+    split = {"train": [c for c in counts.index if c != held], "valid": [held], "test": [held]}
+    print(f"[INFO] The default chromosome split of seq2PRINT leaves a set without peaks; using training = "
+          f"{','.join(split['train'])}, validation = test = {held}")
+    return split
+
 
 def auto_select_gpus():
     try:
@@ -186,7 +207,8 @@ def main():
     frag_dir = f"{main_dir}/fragments"
     os.makedirs(frag_dir, exist_ok=True)
 
-    frag_files = sorted([os.path.join(frag_dir, f) for f in os.listdir(frag_dir) if re.search("fragments.tsv.gz", f)])
+    # only the fragment files themselves, not their tabix indexes (*.tsv.gz.tbi, written when the input is a BAM file)
+    frag_files = sorted([os.path.join(frag_dir, f) for f in os.listdir(frag_dir) if re.search(r"_fragments\.tsv\.gz$", f)])
     samples = [os.path.basename(f).replace("_fragments.tsv.gz", "") for f in frag_files]
 
     gpu_ids = auto_select_gpus()
@@ -237,6 +259,16 @@ def main():
     regions_filt_path = os.path.join(work_dir, "regions_filt.bed")
     regions_filt.to_csv(regions_filt_path, sep="\t", header=False, index=False)
 
+    split = choose_split(cleaned_peaks_path, printer.genome.splits[0])
+
+    # seq2PRINT training and TFBS inference run on CUDA only (scPrinter calls .cuda()); stop with a clear message
+    # instead of writing placeholder outputs when no GPU is visible
+    if not torch.cuda.is_available():
+        printer.close()
+        sys.exit("[ERROR] scPrinter seq2PRINT model training requires an NVIDIA GPU, but torch.cuda.is_available() is "
+                 "False on this machine. Fragments, peaks and the peak matrix are saved in " + work_dir +
+                 "; rerun TFscprinter on a GPU node (completed steps are reused).")
+
     # Train seq2PRINT models
     bulk_barcodes = np.array(printer.obs_names)
     configs_dir = os.path.join(work_dir, "configs")
@@ -281,6 +313,7 @@ def main():
                         "tags": ["ATAC", sample],
                         "entity": entity,
                         "project": project,
+                        **({"split": split} if split else {}),   # see choose_split()
                     },
                     config_save_path=cfg_path,
                 )
@@ -322,17 +355,9 @@ def main():
                     failed_samples.append(sample)
 
     if not model_path_dict:
-        print("[ERROR] No models trained — writing dummy outputs")
-        TFBS_scores_path = os.path.join(work_dir, "TFBS_scores.csv")
-        TFBS_scatter_path = os.path.join(work_dir, "TFBS_scatter.png")
-        pd.DataFrame(columns=["chrom","start","end","TF"]).to_csv(TFBS_scores_path, index=False)
-        plt.figure(figsize=(4,3))
-        plt.text(0.5, 0.5, "No model trained", ha="center", va="center")
-        plt.axis("off")
-        plt.savefig(TFBS_scatter_path, dpi=150)
-        plt.close()
         printer.close()
-        return
+        sys.exit("[ERROR] No seq2PRINT model was trained (failed samples: " + ", ".join(failed_samples) +
+                 "); see the training output above.")
 
     # Region selection for visualization
     if regions_bed_arg and regions_bed_arg.strip():
