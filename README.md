@@ -157,10 +157,10 @@ Snakehichip \
   --threads 12
 ```
 
-Expected results (in `./test_output`): ~300,000 HiC-Pro valid pairs, loop calls from FitHiChIP, HiC-DC+ and
-hichipper in `significant_interactions/`, a consensus set in `consensus_interactions/`, and a MultiQC report
-in `qc/`. MAPS is conservative and may report no significant interactions on this small single-chromosome
-test set.
+Expected results (in `./test_output`): ~300,000 HiC-Pro valid pairs, MACS2 peaks in `peaks/` and `maps_peaks/`,
+loop calls from FitHiChIP, HiC-DC+ and hichipper in `significant_interactions/`, a consensus set in
+`consensus_interactions/`, and a MultiQC report in `qc/`. MAPS is conservative and reports only a few (or no)
+significant interactions on this small single-chromosome test set.
 
 **2. Differential analysis (two MFG vs two SN libraries)**
 
@@ -206,7 +206,22 @@ with an error message on machines without one). On first use, scPrinter download
 model and motif databases) and builds a bias track, about 31 GB in total, into `~/.cache/scprinter`; to store them on a
 disk with more space, set `export SCPRINTER_DATA=/path/to/scprinter_cache` before running `TFscprinter`.
 
-The first run of each module builds its Conda environments, which takes most of the time. In a fresh installation with `--threads 12` (Conda environments included), the commands above took about 24 min (Genomesetup), 31 min (Snakehichip), 6 min (Diffhichip) and 59 min (TFtobias); later runs reuse the environments and are much faster.
+The first run of each module builds its Conda environments, which takes most of the time. In a fresh installation with `--threads 12` (Conda environments included), the commands above took about 24 min (Genomesetup), 31–47 min (Snakehichip), 6 min (Diffhichip) and 59 min (TFtobias); later runs reuse the environments and are much faster.
+
+---
+
+## What's new in v0.2.1
+
+* **Reproducibility:** the default peak calling reproduces the published analysis of the human middle frontal gyrus
+  and substantia nigra H3K27ac HiChIP data exactly (peaks, calls of all four callers, FRiP and differential results).
+  MAPS now uses its own, stricter peaks from its short-range reads (`maps_peaks/`), because the permissive peaks
+  used by FitHiChIP and hichipper would make almost every bin a peak bin in the MAPS model.
+* **Diffhichip** tests the interactions of any caller or the consensus (`--interactions_bedpe`, alias
+  `--consensus_bedpe`; `--min_support`).
+* **TFtobias:** `--motifs` accepts motif files or directories; fixed empty bound-site files.
+* **TFscprinter:** clear error message without a GPU; robust train/validation split for small test sets.
+* **Conda environments** pinned to versions tested in a fresh installation.
+* **Test data** for every module (`test_diffhichip/`, `test_atac/`) and a complete test section in this README.
 
 ---
 
@@ -258,8 +273,13 @@ Snakehichip \
 1. Read alignment
 2. Filtering & deduplication
 3. Contact matrix construction
-4. Loop calling (multiple algorithms)
-5. Quality control reporting
+4. Peak calling with MACS2 (two peak sets):
+   * `peaks/`: from the HiC-Pro BAM (`-q 0.1 --extsize 200 --nomodel --keep-dup all`), used by FitHiChIP, hichipper and the FRiP QC
+   * `maps_peaks/`: from the deduplicated short-range reads of the MAPS preprocessing (`-q 0.01 --extsize 200 --nomodel`), used by MAPS
+
+   A peak file given with `--macs2_peaks` (e.g., from ChIP-seq) replaces both sets.
+5. Loop calling (multiple algorithms) and a consensus set of interactions reported by at least two callers
+6. Quality control reporting
 
 ---
 
