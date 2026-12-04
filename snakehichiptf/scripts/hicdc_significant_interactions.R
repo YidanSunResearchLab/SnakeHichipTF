@@ -184,9 +184,22 @@ print("hicdcplus result gi_list")
 print(head(gi_list))
 save(gi_list, file=paste0(output_dir, paste0("/Hicdcplus.",sample_name,".all_interactions.RData")))
 
-# Export to .hic for visualization
+# Export to .hic for visualization (Juicebox; not used by later steps).
+# HiCDCPlus::hicdc2hic() writes its input table with a header line, which Juicer Tools 2.x cannot parse
+# ("NumberFormatException: For input string: score"), and builds the file for hg19 by default. The table is
+# therefore written here without header and the .hic file is built with the chromosome sizes of the genome in use.
 hic_file_out <- paste0(output_dir, paste0("/Hicdcplus.",sample_name,".all_interactions.hic"))
-hicdc2hic(gi_list,hicfile = hic_file_out,mode='normcounts')
+hic_tmp <- paste0(tempfile(), ".txt")
+gi_list_write(gi_list, hic_tmp, columns = "minimal_plus_score", score = "normcounts")
+system2("sed", c("-i", "1d", hic_tmp))                                   # drop the header line
+juicer_jar <- HiCDCPlus:::.download_juicer()                             # Juicer Tools 2.13.07 (cached)
+hic_rc <- system2("java", c("-Xmx16g", "-jar", juicer_jar, "pre", "-d", "-r", gi_list_binsize_detect(gi_list),
+                            hic_tmp, hic_file_out, chrom_size_file))
+unlink(hic_tmp)
+if (hic_rc != 0 || !file.exists(hic_file_out) || file.size(hic_file_out) < 10000) {
+  warning("Export to .hic failed (Juicer Tools exit code ", hic_rc, "); the HiC-DC+ interaction calls are not affected.")
+  if (!file.exists(hic_file_out)) file.create(hic_file_out)
+}
 
 # Export to bedpe
 # Combine all GInteractions objects and filter for significant interactions

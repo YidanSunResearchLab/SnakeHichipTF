@@ -73,7 +73,7 @@ def filter_main(hicpro_bam, mapq, outdir, prefix, threads, optical_duplicate_dis
             check=True
         )
     except subprocess.CalledProcessError:
-        print(time.ctime() + " modern samtools markdup failed, falling back to basic version")
+        print(time.ctime() + " samtools < 1.10 (samtools 1.9 in the MAPS environment): running markdup -r -s without the newer -m/-f/-d options (expected)")
         proc = subprocess.run(
             f"samtools markdup -r -s -@ {threads} {paired_filename}.srt.bam {paired_filename}.rmdup.bam 2> {paired_filename}.fixmated.markdup.stats",
             shell=True,

@@ -94,7 +94,7 @@ def filter_main(fastq1, fastq2, chromap_index,chromap_index_fa,mapq, outdir, pre
 		)
 	except subprocess.CalledProcessError:
 		# Fallback to samtools-1.6 compatible version
-		print(time.ctime() + " modern samtools markdup failed, falling back to basic version")
+		print(time.ctime() + " samtools < 1.10 (samtools 1.9 in the MAPS environment): running markdup -r -s without the newer -m/-f/-d options (expected)")
 		proc = subprocess.run(
 			f"samtools markdup -r -s -@ {threads} {paired_filename}.srt.bam {paired_filename}.rmdup.bam 2> {paired_filename}.fixmated.markdup.stats",
 			shell=True,

@@ -162,6 +162,15 @@ loop calls from FitHiChIP, HiC-DC+ and hichipper in `significant_interactions/`,
 `consensus_interactions/`, and a MultiQC report in `qc/`. MAPS is conservative and reports only a few (or no)
 significant interactions on this small single-chromosome test set.
 
+Messages that are expected in this test run:
+
+* FastQC flags *Per base sequence content*. HiChIP libraries are made by Tn5 tagmentation, whose insertion
+  preference makes the base composition of the first bases of the reads uneven (as in ATAC-seq data).
+* `logs/maps_regression.*.log` reports that the MAPS regression failed and default expected values were used: the
+  test set has too few candidate interactions to fit the MAPS model. With real data the regression is fitted.
+* `maps_feather/*/*.feather.log` notes that `samtools markdup` runs without the newer `-m/-f/-d` options: the MAPS
+  environment uses samtools 1.9.
+
 **2. Differential analysis (two MFG vs two SN libraries)**
 
 ```bash
@@ -222,6 +231,9 @@ The first run of each module builds its Conda environments, which takes most of 
 * **TFscprinter:** clear error message without a GPU; robust train/validation split for small test sets.
 * **Conda environments** pinned to versions tested in a fresh installation.
 * **Test data** for every module (`test_diffhichip/`, `test_atac/`) and a complete test section in this README.
+* The HiC-DC+ `.hic` file for Juicebox (`hicdcplus/<sample>/Hicdcplus.<sample>.all_interactions.hic`) is built
+  correctly (before, Juicer Tools stopped at the header line of its input and the file was empty; the interaction calls
+  were not affected).
 
 ---
 
