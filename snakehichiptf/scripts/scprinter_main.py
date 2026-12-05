@@ -437,9 +437,15 @@ def main():
                     traceback.print_exc()
                     tfbs_failed.append(sample)
                     continue
-                # if not exists_nonempty(sample_dummy_tfbs):
-                #     raise FileNotFoundError(f"No dummy_TFBS.bigwig for {sample}")
-                shutil.copy2(sample_dummy_tfbs, bw_path)
+                # scPrinter writes <save_path>/<group name>_TFBS.bigwig, i.e. bw_path; older versions wrote
+                # dummy_TFBS.bigwig. scPrinter only prints a message when its TFBS subprocess fails, so check the file.
+                if not exists_nonempty(bw_path) and exists_nonempty(sample_dummy_tfbs):
+                    shutil.copy2(sample_dummy_tfbs, bw_path)
+                if not exists_nonempty(bw_path):
+                    print(f"[ERROR] TFBS inference for {sample} did not write {bw_path}")
+                    tfbs_failed.append(sample)
+                    continue
+                print(f"[INFO] TFBS bigwig for {sample}: {bw_path}")
         if tfbs_failed:
             printer.close()
             sys.exit("[ERROR] TFBS inference failed for " + ", ".join(tfbs_failed) + "; see the messages above. "
