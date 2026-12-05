@@ -1,5 +1,27 @@
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1"  # Limit to 2 GPUs (change if needed)
+import subprocess
+
+
+def _visible_gpu_ids(max_gpus=2):
+    """IDs of the GPUs this run may use (at most max_gpus): the GPUs given in CUDA_VISIBLE_DEVICES by the user or the
+    job scheduler, otherwise the GPUs with the least memory in use according to nvidia-smi."""
+    env = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if env:
+        return [g.strip() for g in env.split(",") if g.strip()][:max_gpus]
+    try:
+        lines = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=index,memory.used", "--format=csv,noheader,nounits"],
+            stderr=subprocess.DEVNULL).decode().strip().splitlines()
+        gpus = sorted((int(mem.strip()), idx.strip()) for idx, mem in (line.split(",") for line in lines))
+        return [g[1] for g in gpus][:max_gpus] or ["0"]
+    except Exception:
+        return ["0"]
+
+
+# Set before torch is imported. Training runs in subprocesses that receive one of these IDs in their own
+# CUDA_VISIBLE_DEVICES; TFBS inference runs with the device ordinal (0, 1) within this list.
+GPU_IDS = _visible_gpu_ids()
+os.environ["CUDA_VISIBLE_DEVICES"] = ",".join(GPU_IDS)
 import torch
 import pooch
 import scprinter as scp
@@ -86,23 +108,6 @@ def choose_split(peaks_bed, default_split):
           f"{','.join(split['train'])}, validation = test = {held}")
     return split
 
-
-def auto_select_gpus():
-    try:
-        output = subprocess.check_output(
-            ["nvidia-smi", "--query-gpu=index,memory.used", "--format=csv,noheader,nounits"],
-            stderr=subprocess.DEVNULL,
-        ).decode().strip().splitlines()
-        gpus = []
-        for line in output:
-            gpu_id, mem_used = line.split(",")
-            gpus.append((int(mem_used.strip()), gpu_id.strip()))
-        gpus.sort(key=lambda x: x[0])
-        if len(gpus) <= 2:
-            return [g[1] for g in gpus]
-        return [gpus[0][1], gpus[1][1]]
-    except Exception:
-        return ["0", "1"]  # fallback
 
 # Patch SnapATAC2 TSSe
 def _dummy_tsse(adata, gene_anno):
@@ -211,7 +216,7 @@ def main():
     frag_files = sorted([os.path.join(frag_dir, f) for f in os.listdir(frag_dir) if re.search(r"_fragments\.tsv\.gz$", f)])
     samples = [os.path.basename(f).replace("_fragments.tsv.gz", "") for f in frag_files]
 
-    gpu_ids = auto_select_gpus()
+    gpu_ids = GPU_IDS
     print(f"[INFO] Using GPUs: {gpu_ids}")
 
     # Import fragments
@@ -249,6 +254,18 @@ def main():
     adata = anndata.read_h5ad(os.path.join(work_dir, "cell_peak.h5ad"))
     peak_depth = np.array(np.sum(adata.X, axis=0)).squeeze()
     regions_filt = regions.iloc[np.where(peak_depth > 200)[0], :]
+    # Low-depth data (e.g. the bundled test data, ~200,000 reads per chromosome) have few or no regions with more
+    # than 200 fragments; then the MIN_REGIONS regions with the most fragments are used.
+    MIN_REGIONS = 1000
+    if len(regions_filt) < MIN_REGIONS:
+        deepest = np.argsort(-peak_depth.astype(np.int64), kind="stable")[:MIN_REGIONS]   # counts may be unsigned
+        deepest = np.sort(deepest[peak_depth[deepest] > 0])
+        print(f"[INFO] Only {len(regions_filt)} regions have > 200 fragments; using the {len(deepest)} regions with the "
+              f"most fragments (>= {int(peak_depth[deepest].min()) if len(deepest) else 0}) for TFBS inference")
+        regions_filt = regions.iloc[deepest, :]
+    if len(regions_filt) == 0:
+        printer.close()
+        sys.exit("[ERROR] No accessible regions with fragments were found for TFBS inference.")
 
     # OOM protection: limit number of regions
     MAX_REGIONS = 30000  # Adjust this value if needed
@@ -380,11 +397,11 @@ def main():
     items_to_process = [(s, p) for s, p in tfbs_bw_dict.items() if not (args.resume and exists_nonempty(p))]
 
     if items_to_process:
-        max_workers = min(2, len(items_to_process))
+        max_workers = min(len(gpu_ids), len(items_to_process))
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {}
             for i, (sample, bw_path) in enumerate(items_to_process):
-                gpu = str(i % 2)
+                gpu = str(i % len(gpu_ids))   # device ordinal within CUDA_VISIBLE_DEVICES (set at the top)
                 sample_work_dir = os.path.join(work_dir, f"tfbs_{sample}")
                 os.makedirs(sample_work_dir, exist_ok=True)
                 sample_dummy_tfbs = os.path.join(sample_work_dir, "dummy_TFBS.bigwig")
@@ -409,6 +426,7 @@ def main():
                     save_path=sample_work_dir,
                 )
                 futures[fut] = (sample, bw_path, sample_dummy_tfbs)
+            tfbs_failed = []
             for fut in as_completed(futures):
                 sample, bw_path, sample_dummy_tfbs = futures[fut]
                 try:
@@ -417,10 +435,15 @@ def main():
                     print(f"[ERROR] TFBS inference failed for {sample}: {e}")
                     import traceback
                     traceback.print_exc()
+                    tfbs_failed.append(sample)
                     continue
                 # if not exists_nonempty(sample_dummy_tfbs):
                 #     raise FileNotFoundError(f"No dummy_TFBS.bigwig for {sample}")
                 shutil.copy2(sample_dummy_tfbs, bw_path)
+        if tfbs_failed:
+            printer.close()
+            sys.exit("[ERROR] TFBS inference failed for " + ", ".join(tfbs_failed) + "; see the messages above. "
+                     "Trained models are kept and reused when TFscprinter is run again.")
 
     # Motif scanning and scores
     TFBS_scores_path = os.path.join(work_dir, "TFBS_scores.csv")
@@ -429,7 +452,13 @@ def main():
         TFBS_scores = pd.read_csv(TFBS_scores_path)
     else:
         print("[INFO] Running motif scanning and TFBS signal extraction")
-        motifs = scp.motifs.FigR_Human_Motifs(genome=printer.genome, bg=[0.25]*4)
+        # scp.motifs.FigR_Human_Motifs() fails with scPrinter 3cb30bb: Motifs() applies the name function twice and
+        # figr_motif_name() cannot split a name that was already shortened (IndexError). Same motifs and names, with a
+        # name function that leaves shortened names unchanged.
+        def figr_name_once(name):
+            return name.split("_")[2] if re.match(r"^ENSG\d+_LINE\d+_", name) else name
+        motifs = scp.motifs.Motifs(scp.datasets.FigR_motifs_human, printer.genome.fetch_fa(), [0.25]*4,
+                                   motif_name_func=figr_name_once)
         motifs.prep_scanner()
         motif_sites = pd.DataFrame(motifs.scan_motif(regions_filt, verbose=True, clean=True))
         motif_sites.iloc[:, 2] = motif_sites.iloc[:, 1] + motif_sites.iloc[:, 8]
