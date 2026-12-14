@@ -157,7 +157,11 @@ rule tobias_bindetect:
     conda: "envs/tobias.yaml"
     log: os.path.join(output_dir, "logs", "bindetect.log")
     benchmark: os.path.join(output_dir, "benchmarks", "bindetect.txt")
+    # BINDetect keeps output files of every motif open at once, which exceeds the common default limit of 1024 open
+    # files ("Errno 24: Too many open files"). Raise the soft limit to the hard limit (no root rights needed).
     shell:
+        "ulimit -n $(ulimit -Hn) 2>/dev/null || true; "
+        "echo \"[INFO] open file limit: $(ulimit -n) (TOBIAS BINDetect may need more than 1024)\" >> {log}; "
         "TOBIAS BINDetect --signals {input.footprints} --motifs {input.motifs} --genome {input.genome} "
         "--peaks {input.peaks} --outdir {params.outdir} --cores {threads} {params.bindetect_params} &>> {log}"
 

@@ -70,9 +70,10 @@ if (!is.na(hicdcplus_loops)) {
 hichipper_loops_count <- NA
 hichipper_median_dist <- NA
 if (!is.na(hichipper_loops)) {
-  hichipper <- fread(hichipper_loops, header = FALSE)
+  # header line "#chr_1 start_1 end_1 chr_2 start_2 end_2 ..." (header = FALSE counted it as a loop)
+  hichipper <- fread(hichipper_loops, header = TRUE)
   hichipper_loops_count <- nrow(hichipper)
-  hichipper_median_dist <- median(abs(as.numeric(hichipper$V2) - as.numeric(hichipper$V5)))
+  hichipper_median_dist <- median(abs(as.numeric(hichipper[[2]]) - as.numeric(hichipper[[5]])))
 }
 
 # FITHICHIP

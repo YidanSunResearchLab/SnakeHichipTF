@@ -115,9 +115,10 @@ Snakehichip --help
 
 ## 🖥️ Optional: Launch GUI
 
-For a graphical interface:
+For a graphical interface, install Streamlit (optional, not installed with the pipeline) and start the GUI:
 
 ```bash
+pip install streamlit
 snakehichiptf-ui
 ```
 
@@ -215,6 +216,11 @@ with an error message on machines without one). On first use, scPrinter download
 model and motif databases) and builds a bias track, about 31 GB in total, into `~/.cache/scprinter`; to store them on a
 disk with more space, set `export SCPRINTER_DATA=/path/to/scprinter_cache` before running `TFscprinter`.
 
+TOBIAS BINDetect keeps the output files of all motifs open at the same time, more than the common default limit of
+1,024 open files. `TFtobias` raises the limit of the BINDetect job to the hard limit of your account (check it with
+`ulimit -Hn`). If BINDetect still stops with `Errno 24: Too many open files`, your hard limit is too low; ask your system
+administrator to raise it (a few thousand is enough for the default JASPAR motifs).
+
 The first run of each module builds its Conda environments, which takes most of the time. In a fresh installation with `--threads 12` (Conda environments included), the commands above took about 24 min (Genomesetup), 31–47 min (Snakehichip), 6 min (Diffhichip) and 59 min (TFtobias); later runs reuse the environments and are much faster.
 
 ---
@@ -227,8 +233,13 @@ The first run of each module builds its Conda environments, which takes most of 
   used by FitHiChIP and hichipper would make almost every bin a peak bin in the MAPS model.
 * **Diffhichip** tests the interactions of any caller or the consensus (`--interactions_bedpe`, alias
   `--consensus_bedpe`; `--min_support`).
-* **TFtobias:** `--motifs` accepts motif files or directories; fixed empty bound-site files.
-* **TFscprinter:** clear error message without a GPU; robust train/validation split for small test sets.
+* **TFtobias:** `--motifs` accepts motif files or directories; fixed empty bound-site files; raises the open file
+  limit for BINDetect (avoids `Errno 24: Too many open files`).
+* **TFscprinter:** clear error message without a GPU; robust train/validation split for small test sets; runs on a
+  single GPU; works with low-depth data and with scPrinter 3cb30bb.
+* The QC summary (`qc/<sample>_hichip_qc.tsv`) reports the correct number of hichipper loops and their median distance
+  (before, the header line was counted as a loop).
+* `snakehichiptf-ui` explains how to install Streamlit when it is missing.
 * **Conda environments** pinned to versions tested in a fresh installation.
 * **Test data** for every module (`test_diffhichip/`, `test_atac/`) and a complete test section in this README.
 * The HiC-DC+ `.hic` file for Juicebox (`hicdcplus/<sample>/Hicdcplus.<sample>.all_interactions.hic`) is built
